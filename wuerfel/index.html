@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c10">
+<meta name="description" content="Würfel von d4 bis d20 – mehrere Würfel, Modifikator, Vorteil und Nachteil.">
+<title>Würfel d4 bis d20</title>
+<style>
+  :root { --bg:#0c0c10; --s1:#15151c; --s2:#1e1e28; --line:#2b2b38; --txt:#f2f2f5; --mut:#9a9aaa; --akz:#d4ff3a; --gut:#4ade80; --schlecht:#ff5d5d; --gold:#ffc83a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  body { min-height:100dvh; padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom)); }
+  main { max-width:520px; margin:0 auto; }
+  h1 { font-size:26px; letter-spacing:.04em; margin:6px 0 2px; text-transform:uppercase; }
+  .sub { color:var(--mut); margin:0 0 18px; font-size:14px; }
+  .wahl { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+  .wahl button { background:var(--s1); border:2px solid var(--line); color:var(--txt); border-radius:14px; padding:12px 6px 10px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; font:inherit; }
+  .wahl button svg { width:46px; height:46px; fill:var(--s2); stroke:var(--mut); stroke-width:2.5; stroke-linejoin:round; }
+  .wahl button b { font-size:18px; }
+  .wahl button[aria-pressed="true"] { border-color:var(--akz); background:#1b1f10; }
+  .wahl button[aria-pressed="true"] svg { stroke:var(--akz); fill:#26300f; }
+  .reihe { display:flex; gap:10px; align-items:center; background:var(--s1); border:1px solid var(--line); border-radius:14px; padding:10px 12px; margin-bottom:10px; }
+  .reihe > span { color:var(--mut); font-size:14px; flex:1; }
+  .zaehler { display:flex; align-items:center; gap:8px; }
+  .zaehler button { width:44px; height:44px; border-radius:12px; border:1px solid var(--line); background:var(--s2); color:var(--txt); font-size:22px; cursor:pointer; }
+  .zaehler output { min-width:38px; text-align:center; font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .vn { display:none; gap:8px; margin-bottom:10px; }
+  .vn.an { display:flex; }
+  .vn button { flex:1; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--s1); color:var(--txt); font:inherit; cursor:pointer; }
+  .vn button[aria-pressed="true"] { border-color:var(--akz); color:var(--akz); }
+  #wurf { width:100%; margin:6px 0 16px; padding:18px; border:0; border-radius:16px; background:var(--akz); color:#101010; font:800 20px/1 inherit; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
+  #wurf:active { transform:scale(.98); }
+  #wurf:disabled { opacity:.6; }
+  .ergebnis { background:var(--s1); border:1px solid var(--line); border-radius:18px; padding:20px 16px; text-align:center; min-height:190px; display:flex; flex-direction:column; justify-content:center; gap:8px; }
+  .gross { font-size:84px; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; }
+  .gross.krit { color:var(--gold); text-shadow:0 0 28px rgba(255,200,58,.45); }
+  .gross.patzer { color:var(--schlecht); }
+  .gross.rollt { color:var(--mut); }
+  .detail { color:var(--mut); font-size:15px; word-break:break-word; }
+  .detail .weg { text-decoration:line-through; opacity:.5; }
+  .detail .hoch { color:var(--gold); font-weight:700; }
+  .detail .tief { color:var(--schlecht); font-weight:700; }
+  .verlauf-kopf { display:flex; justify-content:space-between; align-items:center; margin:22px 2px 8px; color:var(--mut); font-size:13px; text-transform:uppercase; letter-spacing:.08em; }
+  .verlauf-kopf button { background:none; border:0; color:var(--mut); font:inherit; text-decoration:underline; cursor:pointer; }
+  ol { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  ol li { display:flex; justify-content:space-between; gap:10px; background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:9px 12px; font-size:15px; }
+  ol li small { color:var(--mut); }
+  ol li b { font-variant-numeric:tabular-nums; }
+  .leer { color:var(--mut); font-size:14px; padding:6px 2px; }
+  .wuerfeln .gross { animation:wackel .12s linear infinite; }
+  @keyframes wackel { 0% { transform:rotate(-2deg); } 50% { transform:rotate(2deg); } 100% { transform:rotate(-2deg); } }
+  @media (prefers-reduced-motion:reduce) { .wuerfeln .gross { animation:none; } }
+  :focus-visible { outline:3px solid var(--akz); outline-offset:2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Würfel</h1>
+  <p class="sub">Echter Zufall (Browser-Zufallsgenerator), jede Seite gleich wahrscheinlich.</p>
+
+  <div class="wahl" id="wahl" role="group" aria-label="Würfelart"></div>
+
+  <div class="reihe"><span>Anzahl Würfel</span>
+    <div class="zaehler"><button type="button" id="anz-minus" aria-label="Weniger Würfel">−</button><output id="anz" aria-live="polite">1</output><button type="button" id="anz-plus" aria-label="Mehr Würfel">+</button></div></div>
+  <div class="reihe"><span>Modifikator</span>
+    <div class="zaehler"><button type="button" id="mod-minus" aria-label="Modifikator senken">−</button><output id="mod" aria-live="polite">+0</output><button type="button" id="mod-plus" aria-label="Modifikator erhöhen">+</button></div></div>
+  <div class="vn" id="vn"><button type="button" data-m="normal" aria-pressed="true">Normal</button><button type="button" data-m="vorteil" aria-pressed="false">Vorteil</button><button type="button" data-m="nachteil" aria-pressed="false">Nachteil</button></div>
+
+  <button type="button" id="wurf">Würfeln</button>
+
+  <section class="ergebnis" id="erg" aria-live="polite">
+    <div class="gross" id="gross">–</div>
+    <div class="detail" id="detail">Wähle einen Würfel und tippe auf „Würfeln“.</div>
+  </section>
+
+  <div class="verlauf-kopf"><span>Letzte Würfe</span><button type="button" id="loeschen">Leeren</button></div>
+  <ol id="verlauf"></ol>
+  <div class="leer" id="verlauf-leer">Noch nichts gewürfelt.</div>
+</main>
+
+<script>
+"use strict";
+(function () {
+  // Umrisse (Silhouetten) der Würfel, nur zur Orientierung
+  var FORM = {
+    4:  "M24 5 L44 40 L4 40 Z",
+    6:  "M7 7 H41 V41 H7 Z",
+    8:  "M24 3 L43 24 L24 45 L5 24 Z",
+    10: "M24 3 L42 17 L35 43 H13 L6 17 Z",
+    12: "M24 3 L42 14 L42 34 L24 45 L6 34 L6 14 Z",
+    20: "M24 2 L43 13 L43 35 L24 46 L5 35 L5 13 Z"
+  };
+  var ARTEN = [4, 6, 8, 10, 12, 20];
+  var MAX_ANZ = 20, MAX_MOD = 99, VERLAUF_MAX = 12;
+  var zustand = { seiten: 20, anzahl: 1, mod: 0, modus: "normal" };
+  var verlauf = [];
+  var el = function (id) { return document.getElementById(id); };
+
+  // Gleichverteilte Zufallszahl 1..n ohne Modulo-Verzerrung (Rejection Sampling)
+  function zufall(n) {
+    var c = window.crypto || window.msCrypto;
+    if (!c || !c.getRandomValues) { return Math.floor(Math.random() * n) + 1; }
+    var grenze = Math.floor(4294967296 / n) * n, buf = new Uint32Array(1);
+    do { c.getRandomValues(buf); } while (buf[0] >= grenze);
+    return (buf[0] % n) + 1;
+  }
+
+  function speichern() { try { localStorage.setItem("wuerfel-verlauf", JSON.stringify(verlauf)); } catch (e) { /* privat/gesperrt: egal */ } }
+  function laden() {
+    try {
+      var v = JSON.parse(localStorage.getItem("wuerfel-verlauf") || "[]");
+      if (Array.isArray(v)) { verlauf = v.filter(function (x) { return x && typeof x.text === "string" && typeof x.summe === "number"; }).slice(0, VERLAUF_MAX); }
+    } catch (e) { verlauf = []; }
+  }
+
+  function wahlZeichnen() {
+    var box = el("wahl");
+    box.textContent = "";
+    ARTEN.forEach(function (n) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(zustand.seiten === n));
+      b.setAttribute("aria-label", "W" + n);
+      b.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="' + FORM[n] + '"/></svg><b>d' + n + "</b>";
+      b.addEventListener("click", function () { zustand.seiten = n; if (n !== 20 || zustand.anzahl !== 1) { zustand.modus = "normal"; } anzeigen(); });
+      box.appendChild(b);
+    });
+  }
+
+  function anzeigen() {
+    wahlZeichnen();
+    el("anz").textContent = String(zustand.anzahl);
+    el("mod").textContent = (zustand.mod >= 0 ? "+" : "−") + Math.abs(zustand.mod);
+    var vnAn = zustand.seiten === 20 && zustand.anzahl === 1;
+    el("vn").className = "vn" + (vnAn ? " an" : "");
+    if (!vnAn) { zustand.modus = "normal"; }
+    Array.prototype.forEach.call(el("vn").children, function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-m") === zustand.modus)); });
+  }
+
+  function formel() {
+    var f = zustand.anzahl + "d" + zustand.seiten;
+    if (zustand.mod) { f += (zustand.mod > 0 ? "+" : "−") + Math.abs(zustand.mod); }
+    if (zustand.modus === "vorteil") { f += " (Vorteil)"; }
+    if (zustand.modus === "nachteil") { f += " (Nachteil)"; }
+    return f;
+  }
+
+  function wuerfeln() {
+    var s = zustand.seiten, wuerfe = [], gewaehlt = null, i;
+    var anz = zustand.anzahl;
+    if (s === 20 && anz === 1 && zustand.modus !== "normal") {
+      wuerfe = [zufall(20), zufall(20)];
+      gewaehlt = zustand.modus === "vorteil" ? Math.max(wuerfe[0], wuerfe[1]) : Math.min(wuerfe[0], wuerfe[1]);
+    } else {
+      for (i = 0; i < anz; i++) { wuerfe.push(zufall(s)); }
+    }
+    var summe = (gewaehlt !== null ? gewaehlt : wuerfe.reduce(function (a, b) { return a + b; }, 0)) + zustand.mod;
+    return { wuerfe: wuerfe, gewaehlt: gewaehlt, summe: summe, formel: formel(), seiten: s, anzahl: anz, mod: zustand.mod };
+  }
+
+  function detailBauen(r) {
+    var d = el("detail");
+    d.textContent = "";
+    var kopf = document.createElement("div");
+    kopf.textContent = r.formel;
+    d.appendChild(kopf);
+    var z = document.createElement("div");
+    if (r.gewaehlt !== null) {
+      var behalten = r.wuerfe.indexOf(r.gewaehlt);
+      r.wuerfe.forEach(function (w, idx) {
+        var sp = document.createElement("span");
+        sp.textContent = w;
+        if (idx !== behalten) { sp.className = "weg"; }
+        z.appendChild(sp);
+        if (idx < r.wuerfe.length - 1) { z.appendChild(document.createTextNode("  ·  ")); }
+      });
+    } else {
+      r.wuerfe.forEach(function (w, idx) {
+        var sp = document.createElement("span");
+        sp.textContent = w;
+        if (r.seiten > 2 && w === r.seiten) { sp.className = "hoch"; }
+        if (r.seiten > 2 && w === 1) { sp.className = "tief"; }
+        z.appendChild(sp);
+        if (idx < r.wuerfe.length - 1) { z.appendChild(document.createTextNode(" + ")); }
+      });
+    }
+    if (r.mod) { z.appendChild(document.createTextNode("  " + (r.mod > 0 ? "+ " : "− ") + Math.abs(r.mod))); }
+    d.appendChild(z);
+  }
+
+  function verlaufZeichnen() {
+    var ol = el("verlauf");
+    ol.textContent = "";
+    verlauf.forEach(function (v) {
+      var li = document.createElement("li");
+      var l = document.createElement("span");
+      l.innerHTML = "<small></small>";
+      l.firstChild.textContent = v.formel + "  ";
+      l.appendChild(document.createTextNode(v.text));
+      var b = document.createElement("b");
+      b.textContent = v.summe;
+      li.appendChild(l);
+      li.appendChild(b);
+      ol.appendChild(li);
+    });
+    el("verlauf-leer").style.display = verlauf.length ? "none" : "block";
+  }
+
+  var laeuft = false;
+  function klick() {
+    if (laeuft) { return; }
+    laeuft = true;
+    var knopf = el("wurf"), erg = el("erg"), gross = el("gross");
+    knopf.disabled = true;
+    erg.classList.add("wuerfeln");
+    gross.className = "gross rollt";
+    var r = wuerfeln(), ticks = 0;
+    var ani = setInterval(function () { gross.textContent = zufall(zustand.seiten); ticks++; }, 60);
+    var dauer = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650;
+    setTimeout(function () {
+      clearInterval(ani);
+      erg.classList.remove("wuerfeln");
+      gross.textContent = r.summe;
+      var natur = r.gewaehlt !== null ? r.gewaehlt : (r.anzahl === 1 ? r.wuerfe[0] : null);
+      gross.className = "gross" + (r.seiten === 20 && natur === 20 ? " krit" : r.seiten === 20 && natur === 1 ? " patzer" : "");
+      detailBauen(r);
+      var text = r.gewaehlt !== null ? r.wuerfe.join(" / ") : r.wuerfe.join(" + ");
+      verlauf.unshift({ formel: r.formel, text: "(" + text + ")", summe: r.summe });
+      verlauf = verlauf.slice(0, VERLAUF_MAX);
+      speichern();
+      verlaufZeichnen();
+      knopf.disabled = false;
+      laeuft = false;
+    }, dauer);
+  }
+
+  function schritt(feld, delta, min, max) { zustand[feld] = Math.max(min, Math.min(max, zustand[feld] + delta)); anzeigen(); }
+
+  el("anz-minus").addEventListener("click", function () { schritt("anzahl", -1, 1, MAX_ANZ); });
+  el("anz-plus").addEventListener("click", function () { schritt("anzahl", 1, 1, MAX_ANZ); });
+  el("mod-minus").addEventListener("click", function () { schritt("mod", -1, -MAX_MOD, MAX_MOD); });
+  el("mod-plus").addEventListener("click", function () { schritt("mod", 1, -MAX_MOD, MAX_MOD); });
+  Array.prototype.forEach.call(el("vn").children, function (b) { b.addEventListener("click", function () { zustand.modus = b.getAttribute("data-m"); anzeigen(); }); });
+  el("wurf").addEventListener("click", klick);
+  el("loeschen").addEventListener("click", function () { verlauf = []; speichern(); verlaufZeichnen(); });
+
+  laden();
+  anzeigen();
+  verlaufZeichnen();
+  window.__wuerfel = { zufall: zufall };   // für Tests
+})();
+</script>
+</body>
+</html>
