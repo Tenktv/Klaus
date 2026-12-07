@@ -65,3 +65,22 @@ Tester selbst ein: `/schluessel gemini|groq|openrouter|fish|anthropic|tavily|ope
 `/claude_token`, `/name <Name>`, `/profil`. Code: Nikolas Stand, neuer Git-Stand -> Profile starten neu.
 Noch nicht: Verbindung zum PC des Testers (Etappe 2). Alle Profile laufen als Benutzer klaus (Testphase).
 Einrichten: `systemctl enable --now klaus-profile`, Log: `journalctl -u klaus-profile`, je Profil `~/profile/<name>/data/klaus.log`.
+
+## Minecraft-Crossplay (Switch + PC) – `mc-crossplay.sh`
+Geyser (Übersetzer Bedrock ↔ Java) und Floodgate (Spieler ohne Java-Konto) auf dem Paper-Server in `/opt/minecraft`.
+Einmal als **root** ausführen (Klaus selbst hat auf dem Server keine Root-Rechte):
+```
+curl -fsSL https://raw.githubusercontent.com/Tenktv/Klaus/main/server/mc-crossplay.sh | sudo bash
+```
+Das Skript lädt die Plugins von der offiziellen GeyserMC-Download-API und **prüft die SHA-256-Summe** gegen die API-Antwort, wartet auf einen leeren Server
+(bis 30 Min., sonst Abbruch ohne Änderung), gibt UDP 19132 in ufw frei, startet neu, setzt `auth-type: floodgate`, startet nochmal, prüft den Port und
+**rollt bei jedem Fehler komplett zurück**. Ergebnis kommt per Telegram. Nochmal ausführen = Plugins aktualisieren. Getestet gegen gespielte Systemwerkzeuge
+(`tests/test_mc_crossplay.py`), **nicht** gegen die echte Download-API/den echten Server.
+
+Zusätzlich nötig (kann kein Skript auf dem Server): im **IONOS-Cloud-Panel → Firewall-Richtlinie** UDP 19132 erlauben.
+
+### Switch verbinden
+Die Switch hat kein Feld für eigene Server-Adressen. Üblicher Weg: **BedrockConnect** (Projekt „Pugmatt/BedrockConnect“, dort steht der aktuelle öffentliche DNS-Server):
+Switch → Einstellungen → Internet → WLAN → Einstellungen ändern → **DNS manuell** = Adresse von der Projektseite. Dann Minecraft → Spielen → Server → „The Hive“ öffnen:
+es erscheint eine Liste, dort „Verbindung zu einem Server“ → deine Adresse + Port 19132. Online-Spiel kann ein Nintendo-Switch-Online-Abo voraussetzen (Nintendos Regel).
+Bedrock-Spieler erscheinen mit einem Punkt vor dem Namen; manche Plugins (Menüs, Mods) verhalten sich bei Bedrock anders.
